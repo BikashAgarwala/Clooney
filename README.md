@@ -1,10 +1,8 @@
 # 🤖 Clooney - The Web App Cloning Agent
 
-This is a submission for the Software Engineer assignment at Scaler AI Labs.
+**"Clooney"** is an advanced agentic system designed to replicate the frontend of complex web applications. It leverages a multimodal Large Language Model (Gemini) to analyze a target webpage and iteratively build a high-fidelity, functional clone using **Next.js** and **Tailwind CSS**.
 
-**"Clooney"** is an agentic system designed to replicate the frontend of a web application. It uses a multimodal LLM (Gemini) to analyze a target webpage and iteratively build a high-fidelity clone using Next.js and Tailwind CSS.
-
-This submission focuses on **Part A (Frontend Replication Agent)**.
+Clooney specializes in using a **Hybrid-Model Architecture** and an **Intelligent Assembler** to achieve high accuracy and reliability in frontend generation.
 
 ---
 
@@ -22,7 +20,7 @@ This submission focuses on **Part A (Frontend Replication Agent)**.
     pip install -r requirements.txt
     playwright install
     
-    # Install pnpm (if you haven't)
+    # Install pnpm (Node package manager)
     npm install -g pnpm
     ```
 
@@ -33,92 +31,60 @@ This submission focuses on **Part A (Frontend Replication Agent)**.
     # nano .env
     ```
 
-4.  **Authenticate with Asana (One-Time Setup)**
-    This script opens a browser. You must log in to Asana to save your session cookie.
+4.  **Authenticate with Target (One-Time Setup)**
+    This step secures the session cookie needed for authenticated scraping.
     ```bash
-    python setup_auth.py
+    # This script must be customized for your target domain (e.g., Asana).
+    python setup_auth.py 
     ```
 
 5.  **Run the Agent 🚀**
-    The agent will now observe your target Asana page, think, and build the cloned app in the `/output` folder. (This will take a few minutes due to the `gemini-pro` rate limits).
+    The agent observes the target URL, thinks, and builds the cloned app in the `/output` folder.
     ```bash
     # ⚠️ IMPORTANT: Update the TARGET_URL in run_agent.py first!
     python run_agent.py
     ```
 
-6.  **Run the Evaluation ✅**
-    This script boots the cloned app, opens a browser, and runs the visual and CSS tests.
+6.  **Run Evaluation & Testing ✅**
+    This script boots the cloned app, opens a browser, and runs the visual and CSS integrity tests.
     ```bash
     python evaluation/run_evaluation.py
     ```
 
 ---
 
-## 🏗️ Agent Architecture
+## 🏗️ Agent Architecture: The Hybrid Approach
 
-Clooney operates on a 4-stage "Observe -> Think -> Act -> Evaluate" loop.
+Clooney operates on a robust, multi-stage "Observe -> Think -> Act" loop optimized for reliability and token efficiency. 
 
-### 1. Observe
-`agent/observer.py`
-* Uses Playwright to log into the target site (using the saved `asana_auth_state.json`).
-* Navigates to the target URL.
-* Captures a full-page screenshot (`asana_page.png`).
-* Captures a minified, cleaned HTML DOM (`asana_page.html`) for structural reference.
+### 1. Observe (`agent/observer.py`)
+This stage establishes the ground truth for the agent:
+* **Playwright Session:** Logs into the target site (using the saved session state).
+* **Static Context:** Captures a full-page screenshot and a minified, token-optimized HTML DOM for structural reference.
+* **Interactive Context (for UX):** Probes the page for interactive elements and captures "before" and "after" visual/DOM snapshots (stored in `interaction_log.json`) to inform the refinement step.
 
-### 2. Think (Hybrid-Model)
-`agent/thinker.py`
-This is a 2-part process designed for speed and quality:
+### 2. Think (`agent/thinker.py`)
+The Thinking stage uses a hybrid model strategy to balance speed and code quality:
 
-* **Part 1: Analyze Structure (Fast)**
-    The `get_page_structure` function uses the fast `gemini-2.5-flash` model to analyze the page and return a JSON list of high-level components (e.g., `['Sidebar', 'Header', 'TaskList']`).
+* **Structure Analysis (Gemini Flash):** A fast `gemini-2.5-flash` call analyzes the page to identify a **mutually exclusive list** of high-level components (e.g., `['Sidebar', 'Header', 'MainContent']`).
+* **Component Generation (Gemini Pro):** An iterative loop uses the high-quality **`gemini-2.5-pro`** model to generate code for each component. Prompts include strict rules for:
+    * **Pixel-Perfect Styling:** High-fidelity Tailwind CSS matching the screenshot.
+    * **No Hallucinations:** Strict rules against generating placeholders or irrelevant content.
+    * **Dependencies:** Output includes a JSON comment (`// {"dependencies": [...]}`).
+* **Layout Assembly (Gemini Flash):** The agent generates the entire `page.tsx` file using a subsequent `gemini-2.5-flash` call, allowing the AI to intelligently decide how to structure and position the individual components without hardcoded Python logic.
+* **Refinement Loop (UX Integration):** A final, critical step uses the **static code + interactive snapshots** to analyze the user's intended functionality (e.g., a modal open) and inject necessary React hooks (`useState`) and event handlers into the static files.
 
-* **Part 2: Generate Components (High-Quality)**
-    The `generate_component_code` function loops through this list. For each component, it uses the high-quality `gemini-2.5-pro` model with a strict, defensive prompt to generate:
-    1.  The `.tsx` code with pixel-perfect styling.
-    2.  A JSON comment (`// {"dependencies": ["lucide-react"]}`) listing its own dependencies.
-    3.  `'use client';` if any hooks are detected.
-    4.  Defensive default values to prevent `undefined` errors.
+### 3. Act (`agent/actor.py`)
+The Actor script builds the application based on the AI's output:
 
-### 3. Act (The Intelligent Assembler)
-`agent/actor.py`
-This script acts as a deterministic "Intelligent Assembler," a deliberate design choice for 100% reliability.
-
-* It programmatically creates a robust layout (sidebar on left, main content on right).
-* It intelligently places the AI-generated components into the correct layout slots (e.g., "Sidebar" goes in the `<aside>`).
-* It dynamically reads the `all_dependencies` set and runs `pnpm install` *only* on the packages the AI requested.
-
-### 4. Evaluate
-`evaluation/`
-* `run_evaluation.py` starts the cloned app and robustly manages the server process (including killing all child processes).
-* `tests/test_visuals.py` runs the two main tests:
-    1.  **CSS Assertions:** `pytest-playwright` `expect()` checks for *exact* computed CSS values.
-    2.  **Visual Regression:** `pixelmatch` performs a pixel-by-pixel comparison and **quantifies the visual accuracy**.
+* **File Writing:** Takes the component map and the AI-generated `page.tsx` and writes them to the `/output/cloned_app` directory.
+* **Dynamic Dependency Injection:** It reads the consolidated `all_dependencies` set collected from the AI's JSON comments and dynamically runs `pnpm install` *only* for the packages required for the generated code. This maximizes flexibility and prevents installation bloat.
 
 ---
 
-## 📈 Final Results
+## 💡 Design Decisions & Reliability
 
-As of this submission, the agent's output consistently achieves:
-
-* **Visual Accuracy:** **[XX.XX]%** (e.g., `🔥 Visual Accuracy: 95.82%`)
-* **CSS Assertions:** **PASS**
-
----
-
-## 💡 Design Decisions
-
-* **"Intelligent Assembler" vs. "LLM Layout":** A key challenge for a UI-cloning agent is reliably assembling components. My initial "all-AI" approach (using an LLM to generate the layout tree) was unreliable and failed to produce a working page. I re-architected the `actor.py` to be an "Intelligent Assembler"—it programmatically creates a robust layout and inserts the AI-generated components. This hybrid approach trades full autonomy for **100% reliability**, which is a core engineering principle.
-* **Hybrid-Model (Flash vs. Pro):** To fix runtime bugs (`TypeError`) and poor styling from the "Flash" model, I switched to `gemini-pro` for all code-gen. This produced high-quality, bug-free components. I kept `gemini-flash` for the simple list-generation task to optimize for speed.
-* **Dynamic Dependency Injection:** Hard-coding `npm install lucide-react` is brittle. By forcing the AI to list its dependencies in a JSON comment, the `actor.py` script can dynamically install *any* package the AI needs, making the agent far more flexible.
-* **Rate-Limit Handling:** The `run_agent.py` script includes an `asyncio.sleep(15)` to handle the `gemini-pro` free-tier rate limit. This is a deliberate, necessary handler for a known system constraint.
-
-## 🔮 Future Work: Agentic Interactivity
-
-The prompt also mentioned "Add/Edit/Delete Task." This is a "UX" cloning problem, not just "UI."
-
-Given the 48-hour constraint, I focused on perfecting the **depth and reliability** of the static cloning and evaluation engine. The next-generation of this agent would use its "Observe" function to handle interactivity:
-1.  **Observe State 1:** Scrape the main page.
-2.  **Act & Observe State 2:** Click "Add Task" and scrape the resulting modal.
-3.  **Connect State:** Generate components for both states and connect them with React `useState` handlers.
-
-My `refine.py` script (included) is a proof-of-concept for the "feedback loop" required for this more advanced agent.
+* **Hybrid Model Strategy:** Using Flash for low-complexity tasks (structure, layout) and Pro for high-value tasks (detailed component code, final refinement) minimizes latency and optimizes usage against API rate limits.
+* **Handling Complexity (504 Errors):** For complex components (Sidebar, Task List), the system implements a **Decoupling Strategy**. A fast **Flash** call generates a simplified **structural scaffold** first, and the **Pro** model then styles that scaffold. This breaks the single, complex task that causes `504 Deadline Exceeded` errors.
+* **Reliability Over Autonomy:** The system favors programmatic solutions for core infrastructure (e.g., file writing, dependency management) and uses the LLM for creative/analytical tasks (code generation, layout placement). This hybrid approach ensures the final application is always runnable, even if an intermediate AI call fails.
+* **Rate-Limit Management:** The `run_agent.py` orchestrates asynchronous calls with deliberate delays (`asyncio.sleep(20)` or `60s` on 429) as a necessary handler for free-tier usage constraints.
