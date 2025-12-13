@@ -19,7 +19,6 @@ async def run():
         print("...and PRESS ENTER to continue.")
         print("=" * 50 + "\n")
 
-        # Wait for user to press Enter
         await asyncio.to_thread(input)
 
         print("Login detected. Saving authentication state...")

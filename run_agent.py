@@ -29,7 +29,6 @@ STATIC_IMG_PATH = "storage/screenshots/state_A_before.png"
 
 
 def sanitize_component_name(name: str) -> str:
-    """Removes spaces and invalid chars (like '{', '}') from component name."""
     name = re.sub(r"\s+", "", name)
     name = re.sub(r"[^a-zA-Z0-9_]", "", name)
     return name
@@ -42,7 +41,6 @@ async def main():
 
     print("--- 🚀 CLOONEY AGENT: STARTING ---")
 
-    # --- STEP 1: OBSERVE ---
     print("\n--- STEP 1: OBSERVING ---")
     if not os.path.exists("storage/interaction_log.json"):
         await scrape_page_interactive(TARGET_URL)
@@ -50,7 +48,6 @@ async def main():
         print("   -> Using existing observation files.")
     print("✅ Observation complete.")
 
-    # --- STEP 2: ANALYZE ---
     print("\n--- STEP 2: THINKING (Analyzing Structure) ---")
     dom_content = read_dom_file(STATIC_DOM_PATH)
     image = load_image(STATIC_IMG_PATH)
@@ -62,7 +59,6 @@ async def main():
     component_list = await get_page_structure(dom_content, image)
     if not component_list: return
 
-    # --- STEP 3: GENERATE COMPONENTS ---
     print("\n--- STEP 3: THINKING (Generating Components) ---")
     component_code_map = {}
     all_dependencies = set()
@@ -77,7 +73,6 @@ async def main():
         is_complex = "Sidebar" in component_name or "Content" in component_name or "List" in component_name or "Project" in component_name
 
         if is_complex:
-            # Step 3.1: SCAFFOLDING (Fast/Cheap Pre-Analysis)
             scaffold_code = await scaffold_component_flash(sanitized_name, dom_content, image)
             if scaffold_code:
                 print("   -> ✅ Scaffold created. Using scaffold as context for Pro.")
@@ -85,7 +80,6 @@ async def main():
             else:
                 print("   -> ⚠️ Scaffold failed. Falling back to original DOM for Pro.")
 
-        # Step 3.2: GENERATE HIGH-FIDELITY CODE
         raw_response = await generate_component_code_pro(sanitized_name, context_for_pro, image)
 
         if not raw_response:
@@ -102,12 +96,10 @@ async def main():
         else:
             print(f"   -> ❌ Failed to generate {component_name}")
 
-        # Rate Limit Safety
         if i < len(component_list) - 1:
             print(f"   -> ⏳ Waiting 20s for rate limit...")
             await asyncio.sleep(20)
 
-    # --- STEP 3.5: LAYOUT ---
     print("\n--- STEP 3.5: THINKING (Smart Layout Assembly) ---")
     layout_code = await generate_smart_page_layout(list(component_code_map.keys()), image)
     parsed_layout, layout_deps = parse_code_response(layout_code)
@@ -117,11 +109,9 @@ async def main():
         component_code_map["app/page.tsx"] = parsed_layout
         all_dependencies.update(layout_deps)
 
-    # --- STEP 4: ACT ---
     print("\n--- STEP 4: ACTING (Building Static App) ---")
     build_app(component_code_map, all_dependencies, OUTPUT_DIR)
 
-    # --- STEP 5: REFINE ---
     print("\n--- STEP 5: REFINING FOR INTERACTIVITY ---")
     interaction_data = load_interaction_data()
     if interaction_data:

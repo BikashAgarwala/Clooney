@@ -13,10 +13,7 @@ if not api_key:
 genai.configure(api_key=api_key)
 
 
-# --- HELPER FUNCTIONS ---
-
 def truncate_dom(dom_content: str, max_chars=80000):
-    """Hard caps DOM size based on the specified limit."""
     if len(dom_content) > max_chars:
         return dom_content[:max_chars] + "\n... (DOM TRUNCATED) ..."
     return dom_content
@@ -65,7 +62,6 @@ async def call_gemini_async(model_name: str, prompt_parts: list, is_json: bool =
             error_msg = str(e)
             print(f"❌ Error (Attempt {attempt + 1}/{max_retries}): {error_msg}")
 
-            # 504 HANDLING (Fail Fast on Pro)
             if "504" in error_msg or "Deadline Exceeded" in error_msg:
                 print("   -> ⚡ Server Timeout (504).")
                 if "flash" not in model_name:
@@ -73,12 +69,10 @@ async def call_gemini_async(model_name: str, prompt_parts: list, is_json: bool =
                     return None
                 await asyncio.sleep(5)
 
-            # 429 HANDLING (Must Wait)
             elif "429" in error_msg or "quota" in error_msg.lower():
                 print("   -> 🛑 QUOTA EXCEEDED (429). Pausing for 60 seconds...")
                 await asyncio.sleep(60)
 
-            # GENERIC HANDLING
             else:
                 if attempt < max_retries - 1:
                     await asyncio.sleep(5)
@@ -109,8 +103,6 @@ def load_generated_code(output_dir: str):
             pass
     return code_map
 
-
-# --- AGENT FUNCTIONS (STATIC & SCAFFOLDING) ---
 
 async def get_page_structure(dom_content: str, img: PIL.Image.Image):
     print("🧠 Thinker (Step 1): Analyzing page structure...")
@@ -145,9 +137,7 @@ async def get_page_structure(dom_content: str, img: PIL.Image.Image):
         return None
 
 
-# SCAFFOLDING (Step 3.1)
 async def scaffold_component_flash(component_name: str, dom_content: str, img: PIL.Image.Image):
-    """Uses Flash to create a simplified structural skeleton."""
     print(f"   💡 Scaffolding <{component_name}> structure...")
     safe_dom = truncate_dom(dom_content, max_chars=80000)
 
@@ -161,15 +151,12 @@ async def scaffold_component_flash(component_name: str, dom_content: str, img: P
     return await call_gemini_async('gemini-2.5-flash', prompt_parts)
 
 
-# Step 3.2: Generation (Uses context from Scaffold or Full DOM)
 async def generate_component_code_pro(component_name: str, dom_or_scaffold_context: str, img: PIL.Image.Image):
     print(f"🧠 Thinker (Pro): Generating code for <{component_name} />...")
 
-    # Check if context is a full DOM or a pre-analyzed scaffold
     if dom_or_scaffold_context.startswith("import"):
         context_type = "SIMPLIFIED JSX SCAFFOLD"
     else:
-        # Using truncation for direct DOM input to prevent 504
         max_limit = 50000
         dom_or_scaffold_context = truncate_dom(dom_or_scaffold_context, max_chars=max_limit)
         context_type = "ORIGINAL DOM"
@@ -246,8 +233,6 @@ def parse_code_response(raw_response: str):
     except:
         return generated_code, []
 
-
-# --- AGENT FUNCTIONS (REFINEMENT) ---
 
 async def refine_for_interactivity(static_code_map: dict, interaction_data: dict):
     print("🧠 Thinker (Step 5): Refining app for interactivity...")

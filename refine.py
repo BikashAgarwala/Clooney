@@ -4,7 +4,6 @@ from dotenv import load_dotenv
 import asyncio
 import sys
 
-# --- ⚠️ CONFIGURATION ---
 FAILED_COMPONENT_NAME = "Sidebar"
 TEST_ERROR_MESSAGE = 'AssertionError: expect(locator).to_have_css("background-color", "rgb(37, 40, 47)")'
 EXPECTED_VALUE = "rgb(37, 40, 47)"
@@ -13,9 +12,6 @@ COMPONENT_PATH = f"output/cloned_app/app/components/{FAILED_COMPONENT_NAME}.tsx"
 
 
 async def run_refinement():
-    """
-    This script demonstrates the "self-correction" capability of the agent.
-    """
     print(f"--- 🚀 STARTING AGENT REFINEMENT for <{FAILED_COMPONENT_NAME} /> ---")
 
     load_dotenv()
